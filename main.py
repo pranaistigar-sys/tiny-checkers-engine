@@ -13,14 +13,14 @@ for s in range(32):
  if f in(0,7):v-=1
  if r==0:v+=8 if f in(2,6) else 4*(f==4)
  VP[s]=100+v;VK[s]=130+3*(min(f,7-f)+min(r,7-r))-6
-TT={};KIL=[[0,0]for _ in range(128)];HIS=[0]*1024;ND=[0];LIM=13e3
+TT={};KIL=[[0,0]for _ in range(128)];ND=[0];LIM=16e3
 A=Exception
 def E(u,t,k):
- s=0
+ p=(u|t).bit_count();s=0
  for w,m in enumerate((u,t)):
   while m:
-   b=m&-m;q=b.bit_length()-1;m^=b;z=31-q if w else q;s+=(-1 if w else 1)*(VK[z] if k>>q&1 else VP[z])
- return s+s*(24-(u|t).bit_count())//48
+   b=m&-m;q=b.bit_length()-1;m^=b;z=31-q if w else q;s+=(-1 if w else 1)*((VK[z]+(24-p)*6) if k>>q&1 else VP[z])
+ return s+s*(24-p)//48+6
 def J(a,sq,u,t,k,tn,cr,ms,cs,n,kd,fd):
  y=0
  for d in fd:
@@ -50,37 +50,35 @@ def S(u,t,k,sd,q,d,a,b,ply):
  if q>=40:return 0
  ms=[];cs=[];n=G(u,t,k,sd,ms,cs)
  if n==0:return -M+ply
- cp=cs[0]
- if d<=0 and not cp:return E(u,t,k)
- y=u|(t<<32)|(k<<64)|(sd<<96)|(q<<97);e=TT.get(y);tm=-1;tc=0
+ if d<=0 and not cs[0]:return E(u,t,k)
+ y=(u,t,k,sd,q);e=TT.get(y);tm=-1;tc=0
  if e and e[0]>=d:
   if e[1]==1 or e[1]==2 and e[2]>=b or e[1]==3 and e[2]<=a:return e[2]
-  tm=e[3];tc=e[4]
+  tm,tc=e[3:]
  o=[]
  for i in range(n):
   m2=ms[i];c=cs[i]
-  if m2==tm and c==tc:v=600
+  if(m2,c)==(tm,tc):v=600
   elif c:v=500+c.bit_count()*4+(c&k).bit_count()
   elif m2>>10&1:v=400
-  elif m2==KIL[ply][0]:v=300
-  elif m2==KIL[ply][1]:v=290
-  else:v=HIS[m2&1023]
-  o.append((-v,i))
+  elif m2 in KIL[ply]:v=300-10*(m2==KIL[ply][1])
+  else:v=0
+  o.append(-v<<5|i)
  o.sort();a0=a;be=-M-1;bm=ms[0];bc=cs[0]
- for j,(_,i) in enumerate(o):
-  m2=ms[i];c=cs[i];f=m2&31;to=m2>>5&31;w=k>>f&1;nk=k&~c
+ for j in range(n):
+  i=o[j]&31;m2=ms[i];c=cs[i];f=m2&31;to=m2>>5&31;w=k>>f&1;nk=k&~c
   if w:nk^=(1<<f)|(1<<to)
   elif m2>>10&1:nk|=1<<to
   u2=t&~c;t2=u^(1<<f)|(1<<to)
-  s2=-S(u2,t2,nk,sd^1,0 if c else q+1,d-1-(j>2 and d>3 and not c and not(m2>>10&1)),-b,-a,ply+1)
+  dd=d-1-(j>2 and d>3 and not c and not(m2>>10&1))
+  s2=-S(u2,t2,nk,sd^1,0 if c else q+1,dd,-a-1 if j else -b,-a,ply+1)
+  if j and s2>a:s2=-S(u2,t2,nk,sd^1,0 if c else q+1,d-1,-b,-a,ply+1)
   if s2>be:be=s2;bm=m2;bc=c
   if s2>a:a=s2
   if a>=b:
-   if not c and not m2>>10&1:
-    if KIL[ply][0]!=m2:KIL[ply][1]=KIL[ply][0];KIL[ply][0]=m2
-    HIS[m2&1023]+=d*d+1
+   if not c and not m2>>10&1:KIL[ply][1]=KIL[ply][0];KIL[ply][0]=m2
    break
- TT[y]=(d,3 if be<=a0 else 2 if be>=b else 1,be,bm,bc)
+ TT[y]=d,3 if be<=a0 else 2 if be>=b else 1,be,bm,bc
  return be
 def Y(B,W,K,sd,mv):
  sq=[(ord(mv[i+1])-49)*4+((ord(mv[i])-97)>>1) for i in range(0,len(mv),2)];f=sq[0];kd=K>>f&1
